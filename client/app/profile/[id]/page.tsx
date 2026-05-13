@@ -1,4 +1,8 @@
-import { db } from "@/db/db";
+import { getDb } from "@/db/db";
+import { user } from "@/db/schema";
+import { eq } from "drizzle-orm";
+
+export const dynamic = "force-dynamic";
 
 export default async function Profile({
   params,
@@ -6,12 +10,12 @@ export default async function Profile({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const db = getDb();
 
-  const user = await db.query.user.findFirst({
-    where: (user, { eq }) => eq(user.id, id),
-  });
+  const users = await db.select().from(user).where(eq(user.id, id));
+  const userData = users[0];
 
-  if (!user) {
+  if (!userData) {
     return (
       <div className=" flex h-screen w-full items-center justify-center">
         <h1 className="text-5xl text-white">CHAL NIKAL</h1>
@@ -21,8 +25,8 @@ export default async function Profile({
 
   return (
     <div>
-      <h1 className="text-xl text-white">{user?.name}</h1>
-      <h1 className="text-xl text-white">{user?.email}</h1>
+      <h1 className="text-xl text-white">{userData?.name}</h1>
+      <h1 className="text-xl text-white">{userData?.email}</h1>
     </div>
   );
 }

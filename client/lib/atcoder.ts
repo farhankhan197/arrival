@@ -44,9 +44,5 @@ export async function getAtCoderContests(): Promise<AtCoderContest[]> {
     });
   });
 
-  console.log(contests);
-
   return contests;
 }
-
-getAtCoderContests();

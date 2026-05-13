@@ -1,72 +1,47 @@
-import { getAtCoderContests } from "@/lib/atcoder";
-import { getCodeforcesContests } from "@/lib/codeforces";
-import { getLeetCodeContests } from "@/lib/leetcode";
-import { NormalizeData } from "@/lib/normalize-data";
-import { db } from "@/db/db";
+import { getDb } from "@/db/db";
 import { contests as dbContests } from "@/db/schema";
 import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, asc, eq, gt } from "drizzle-orm";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+const platforms = ["leetcode", "atcoder", "codeforces"] as const;
 
 export async function GET(request: NextRequest) {
   try {
+    const db = getDb();
     const params = request.nextUrl.searchParams;
-    console.log(params);
-    const constests = [];
-    const platform = params.get("platform");
+    const platform = params.get("platform")?.toLowerCase() || "all";
+    const now = new Date();
 
-    if (platform == "leetcode") {
-      const data = await db
+    if (platform === "all") {
+      const contests = await db
         .select()
         .from(dbContests)
-        .where(eq(dbContests.platform, "leetcode"));
-      console.log("HERE", data);
-
-      constests.push(...data);
-    }
-    if (platform == "atcoder") {
-      const data = await db
-        .select()
-        .from(dbContests)
-        .where(eq(dbContests.platform, "atcoder"));
-
-      constests.push(...data);
-    }
-    if (platform == "codeforces") {
-      const data = await db
-        .select()
-        .from(dbContests)
-        .where(eq(dbContests.platform, "codeforces"));
-
-      constests.push(...data);
-    }
-    if (platform == "all") {
-      const leetcodeContests = await db
-        .select()
-        .from(dbContests)
-        .where(eq(dbContests.platform, "leetcode"));
-
-      const atCoderContests = await db
-        .select()
-        .from(dbContests)
-        .where(eq(dbContests.platform, "atcoder"));
-
-      const codeforcesContests = await db
-        .select()
-        .from(dbContests)
-        .where(eq(dbContests.platform, "codeforces"));
-      const normalizedContests = [
-        ...leetcodeContests,
-        ...atCoderContests,
-        ...codeforcesContests,
-      ];
-      normalizedContests.sort(
-        (a, b) => a.startTime.getTime() - b.startTime.getTime()
-      );
-      constests.push(...normalizedContests);
+        .where(gt(dbContests.endTime, now))
+        .orderBy(asc(dbContests.startTime));
+      return NextResponse.json(contests);
     }
 
-    return NextResponse.json(constests);
+    if (platforms.includes(platform as (typeof platforms)[number])) {
+      const contests = await db
+        .select()
+        .from(dbContests)
+        .where(and(eq(dbContests.platform, platform), gt(dbContests.endTime, now)))
+        .orderBy(asc(dbContests.startTime));
+      return NextResponse.json(contests);
+    }
+
+    return NextResponse.json({ error: "Invalid platform" }, { status: 400 });
   } catch (error) {
-    return NextResponse.json(error);
+    console.error("Failed to fetch contests:", error);
+    return NextResponse.json(
+      {
+        error: "Failed to fetch contests",
+        details: error instanceof Error ? error.message : undefined,
+      },
+      { status: 500 },
+    );
   }
 }

@@ -31,9 +31,5 @@ export async function getCodeforcesContests(): Promise<CodeforcesContest[]> {
       duration: c.durationSeconds,
     }));
 
-  console.log(contests);
-
   return contests;
 }
-
-getCodeforcesContests();

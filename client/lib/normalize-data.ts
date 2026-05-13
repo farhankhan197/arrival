@@ -15,7 +15,7 @@ export function NormalizeData(platform: Platform, data: any): Contest[] {
     const leetcode = data.map((c: LeetcodeContest) => {
       const start = c.startTime ? new Date(c.startTime) : new Date(NaN);
       const end = c.durationMinutes
-        ? new Date(new Date(start).getTime() + Number(c.durationMinutes) * 1000)
+        ? new Date(new Date(start).getTime() + Number(c.durationMinutes) * 60 * 1000)
         : new Date(NaN);
       return {
         platform: "leetcode",
@@ -55,7 +55,7 @@ export function NormalizeData(platform: Platform, data: any): Contest[] {
           : new Date(NaN);
 
         return {
-          platform: "Codeforces",
+          platform: "codeforces",
           name: c.name,
           url: c.url,
           startTime: start,

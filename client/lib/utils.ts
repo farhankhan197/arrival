@@ -5,7 +5,7 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-export function formatDate(date: Date): string {
+export function formatDate(date: Date | string): string {
   return new Date(date).toLocaleString("en-GB", {
     day: "2-digit",
     month: "2-digit",

@@ -5,7 +5,7 @@ import { formatDate } from "@/lib/utils";
 import { cn } from "@/utils/cn";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Popover,
@@ -17,35 +17,71 @@ type Contest = {
   platform: "codeforces" | "atcoder" | "leetcode";
   name: string;
   url: string;
-  startTime: Date;
-  endTime: Date;
+  startTime: string;
+  endTime: string;
 };
 
 export default function Page() {
-  const [contests, setContests] = useState<Contest[]>();
+  const [contests, setContests] = useState<Contest[]>([]);
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState("");
   const [search, setSearch] = useState("");
   const [platform, setPlatform] = useState<string>("all");
   const { data: session } = authClient.useSession();
 
-  useEffect(() => {
-    async function fetchData() {
+  const fetchContests = useCallback(
+    async ({ showLoading = true }: { showLoading?: boolean } = {}) => {
       try {
-        setLoading(true);
+        if (showLoading) setLoading(true);
+        setError("");
         const res = await fetch(`/api/get-contests?platform=${platform}`);
         const data = await res.json();
         console.log("all contests combined : ", data);
-        setContests(data);
+        if (!res.ok) {
+          throw new Error(data?.details || data?.error || "Failed to load contests");
+        }
+        setContests(Array.isArray(data) ? data : []);
       } catch (err) {
         console.error(err);
+        setContests([]);
+        setError(err instanceof Error ? err.message : "Failed to load contests");
       } finally {
-        setLoading(false);
+        if (showLoading) setLoading(false);
       }
-    }
-    fetchData();
-  }, [platform]);
+    },
+    [platform],
+  );
 
-  function formatCountdown(date: Date): string {
+  useEffect(() => {
+    fetchContests();
+  }, [fetchContests]);
+
+  async function syncContests() {
+    try {
+      setSyncing(true);
+      setSyncMessage("");
+      setError("");
+
+      const res = await fetch("/api/sync-contests", { method: "POST" });
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data?.error || "Failed to sync contests");
+      }
+
+      setSyncMessage(`Synced ${data.synced ?? 0} contests`);
+      await fetchContests({ showLoading: false });
+    } catch (err) {
+      console.error(err);
+      setError(err instanceof Error ? err.message : "Failed to sync contests");
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  function formatCountdown(date: string): string {
     const diff = new Date(date).getTime() - Date.now();
     if (diff <= 0) return "Live / Started";
 
@@ -60,7 +96,7 @@ export default function Page() {
     return `${sec}s`;
   }
 
-  function countdownColor(date: Date): string {
+  function countdownColor(date: string): string {
     const diff = new Date(date).getTime() - Date.now();
     if (diff <= 0) return "text-red-400 font-semibold";
     if (diff < 6 * 60 * 60 * 1000) return "text-red-400 font-semibold"; // < 1 day
@@ -76,7 +112,7 @@ export default function Page() {
     return () => clearInterval(id);
   }, []);
 
-  function toGoogleDate(date: Date): string {
+  function toGoogleDate(date: string): string {
     return new Date(date)
       .toISOString()
       .replace(/[-:]/g, "")
@@ -86,7 +122,7 @@ export default function Page() {
   function getCalendarLink(c: Contest): string {
     return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
       c.name
-    )}&dates=${c.startTime}/${toGoogleDate(
+    )}&dates=${toGoogleDate(c.startTime)}/${toGoogleDate(
       c.endTime
     )}&location=${encodeURIComponent(c.url)}`;
   }
@@ -175,7 +211,7 @@ export default function Page() {
         </Popover>
       </div>
 
-      <div className="mt-4 flex flex-col md:flex-row gap-3 mb-6">
+      <div className="mt-4 flex flex-col md:flex-row gap-3 mb-3">
         <input
           placeholder="Search contests..."
           value={search}
@@ -193,13 +229,31 @@ export default function Page() {
           <option value="atcoder">AtCoder</option>
           <option value="leetcode">LeetCode</option>
         </select>
+
+        <button
+          type="button"
+          onClick={syncContests}
+          disabled={syncing}
+          className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-60 disabled:cursor-not-allowed rounded text-sm font-medium transition-colors"
+        >
+          {syncing ? "Syncing..." : "Sync contests"}
+        </button>
       </div>
 
+      {syncMessage && (
+        <p className="mb-6 text-sm text-green-300">{syncMessage}</p>
+      )}
+
       <div className="space-y-4">
-        {contests &&
-          contests
-            .filter((c) => c.name?.toLowerCase().includes(search.toLowerCase()))
-            .map((c, i) => (
+        {error && (
+          <div className="rounded-lg border border-red-500/30 bg-red-950/30 p-4 text-sm text-red-200">
+            {error}
+          </div>
+        )}
+        {contests
+          .filter((c) => c.name?.toLowerCase().includes(search.toLowerCase()))
+          .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
+          .map((c, i) => (
               <motion.div
                 whileHover={{ scale: 1.01, borderRadius: 0 }}
                 key={i}
