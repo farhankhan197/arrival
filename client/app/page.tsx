@@ -1,17 +1,10 @@
 "use client";
 
-import { authClient } from "@/lib/auth-client";
 import { formatDate } from "@/lib/utils";
 import { cn } from "@/utils/cn";
-import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 
 type Contest = {
   platform: "codeforces" | "atcoder" | "leetcode";
@@ -29,7 +22,6 @@ export default function Page() {
   const [syncMessage, setSyncMessage] = useState("");
   const [search, setSearch] = useState("");
   const [platform, setPlatform] = useState<string>("all");
-  const { data: session } = authClient.useSession();
 
   const fetchContests = useCallback(
     async ({ showLoading = true }: { showLoading?: boolean } = {}) => {
@@ -169,46 +161,6 @@ export default function Page() {
     <div className="p-6 text-white max-w-4xl mx-auto">
       <div className="flex justify-between">
         <h1 className="text-2xl font-bold mb-6">Upcoming Contests</h1>
-        <Popover>
-          <PopoverTrigger>
-            <motion.div
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.9 }}
-              className=" rounded-xl border-2 border-zinc-800 cursor-pointer"
-            >
-              {session?.user ? (
-                <Image
-                  src={session?.user.image || ""}
-                  alt={session?.user.id || "avatar"}
-                  height={100}
-                  width={100}
-                  className="rounded-full size-10"
-                />
-              ) : (
-                <Link href={"/auth/login"} className="">
-                  Login
-                </Link>
-              )}
-            </motion.div>
-          </PopoverTrigger>
-          <PopoverContent
-            align="end"
-            className="bg-zinc-700 flex flex-col gap-2 p-1"
-          >
-            <Link
-              href={`/profile/${session?.user.id}`}
-              className="text-lg tracking-tight hover:bg-zinc-600 cursor-pointer p-1 pl-3 rounded-md text-zinc-300"
-            >
-              Profile
-            </Link>
-            <span
-              onClick={async () => authClient.signOut()}
-              className="text-lg tracking-tight hover:bg-zinc-600 cursor-pointer p-1 pl-3 rounded-md text-zinc-300"
-            >
-              Logout
-            </span>
-          </PopoverContent>
-        </Popover>
       </div>
 
       <div className="mt-4 flex flex-col md:flex-row gap-3 mb-3">
